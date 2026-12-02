@@ -14,8 +14,7 @@ for i in range(32):
 	STEP.append(st);JUMP.append(ju)
 MP=[ord(c)-48 for c in "444467768::8<>><@DD@HLLHNRRN0000"]
 KP=[ord(c)-48 for c in "0000066006:06:>::>:60:6006600000"]
-def dirs(p):
-	return (2,3) if p==1 else (0,1) if p==-1 else (0,1,2,3)
+dirs=lambda p:(2,3)if p==1 else(0,1)if p==-1 else(0,1,2,3)
 def cf(B,s,side,path,out):
 	p=B[s]
 	for d in dirs(p):
@@ -61,12 +60,7 @@ def ev(B):
 	for i,p in enumerate(B):
 		if p:
 			tot+=1
-			v=100 if abs(p)==1 else 168
-			s+=v if p>0 else -v
-			if p==1:s+=MP[i]
-			elif p==-1:s-=MP[31-i]
-			elif p==2:s+=KP[i]
-			else:s-=KP[31-i]
+			s+=(100+MP[i])if p==1 else(168+KP[i])if p==2 else-(100+MP[31-i])if p==-1 else-(168+KP[31-i])
 	if tot<=14:s+=s*(14-tot)//22
 	return s
 TT={}
@@ -75,7 +69,7 @@ CAP=9000
 def ok(B,mv,tm):
 	if mv==tm:return 1e7
 	if abs(mv[0]//4-mv[-1]//4)==2:
-		return 1e6+sum(100 if abs(B[OVER[(x,y)]])==1 else 168 for x,y in zip(mv,mv[1:]) if abs(x//4-y//4)==2)
+		return 1e6+sum(100 if abs(B[OVER[(x,y)]])==1 else 168 for x,y in zip(mv,mv[1:]))
 	if abs(B[mv[0]])==1 and mv[-1]//4 in(0,7):return 900000
 	return 0
 def qs(B,side,al,be):
@@ -96,10 +90,16 @@ def se(B,side,depth,al,be,ply):
 	if nodes>CAP:return side*ev(B)
 	key=(tuple(B),side)
 	ent=TT.get(key)
-	if ent and ent[0]>=depth:return ent[1]
+	if ent and ent[0]>=depth:
+		v,f=divmod(ent[1],4)
+		if f==0:return v
+		if f==1:al=max(al,v)
+		else:be=min(be,v)
+		if al>=be:return v
 	if depth<=0:
 		if gc(B,side):return qs(B,side,al,be)
 		return side*ev(B)
+	a0=al
 	moves=gm(B,side)
 	if not moves:return -100000+ply
 	moves.sort(key=lambda mv:ok(B,mv,ent[2] if ent else None),reverse=True)
@@ -109,17 +109,11 @@ def se(B,side,depth,al,be,ply):
 		if v>best:best,bm=v,mv
 		if v>al:al=v
 		if al>=be:break
-	if len(TT)<5e5:TT[key]=(depth,best,bm)
+	if len(TT)<5e5:TT[key]=(depth,best*4+(0 if a0<best<be else 1 if best>=be else 2),bm)
 	return best
 def ch(B,side,L):
 	global nodes,CAP
-	legal={}
-	for s in L:
-		path=[]
-		for k in range(0,len(s),2):
-			f=F.index(s[k]);r=int(s[k+1])-1
-			path.append(r*4+(f-r%2)//2)
-		legal[s]=path
+	legal={s:[r*4+(f-r%2)//2 for a,b in zip(s[::2],s[1::2])for f,r in[(F.index(a),int(b)-1)]]for s in L}
 	mine={tuple(mv) for mv in gm(B,side)}
 	cand=[(s,p) for s,p in legal.items() if tuple(p) in mine] or list(legal.items())
 	if len(cand)==1:return cand[0][0]
